@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자모 퀴즈 - 흩어진 글자로 낱말 맞추기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4;
+    --panel: #ffffff;
+    --ink: #1b2a41;
+    --muted: #5d6b7e;
+    --line: #d3dae3;
+    --consonant: #f6c453;
+    --consonant-edge: #d9a32a;
+    --vowel: #8ec5e8;
+    --vowel-edge: #5a9fcc;
+    --ok: #2e7d57;
+    --bad: #c8453f;
+    --body: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --tile: "Jua", "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121a26;
+      --panel: #1b2636;
+      --ink: #eaf0f7;
+      --muted: #9aa8bb;
+      --line: #2f3d52;
+      --ok: #5cc592;
+      --bad: #ff8078;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { font-family: var(--tile); font-weight: 400; font-size: 2rem; margin: 8px 0 4px; }
+  h2 { font-family: var(--tile); font-weight: 400; font-size: 1.4rem; margin: 0 0 14px; }
+  .lead { margin: 0 0 20px; color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .status { display: flex; justify-content: space-between; color: var(--muted); font-size: .95rem; margin-bottom: 12px; }
+  .legend { display: flex; gap: 14px; font-size: .9rem; color: var(--muted); margin-bottom: 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .chip { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .chip.c { background: var(--consonant); }
+  .chip.v { background: var(--vowel); }
+
+  .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .topics button { text-align: left; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+  .topics .name { font-family: var(--tile); font-size: 1.2rem; }
+  .topics .count { color: var(--muted); font-size: .9rem; }
+  .topics button.all { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .topics button.all .count { color: var(--bg); opacity: .8; }
+
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; min-height: 64px; margin-bottom: 8px; }
+  .tile {
+    width: 52px; height: 58px;
+    display: grid; place-items: center;
+    font-family: var(--tile); font-size: 1.9rem;
+    color: #1b2a41;
+    border-radius: 10px;
+    user-select: none;
+  }
+  .tile.c { background: var(--consonant); box-shadow: 0 4px 0 var(--consonant-edge); }
+  .tile.v { background: var(--vowel); box-shadow: 0 4px 0 var(--vowel-edge); }
+  .tile.pop { animation: pop .22s ease-out; }
+  @keyframes pop { from { transform: translateY(-6px) scale(.92); opacity: .4; } to { transform: none; opacity: 1; } }
+
+  .meta { color: var(--muted); min-height: 1.6em; margin: 4px 0 14px; }
+
+  .answer { display: flex; gap: 8px; }
+  .answer input {
+    flex: 1; min-width: 0;
+    font: inherit; font-size: 1.15rem;
+    color: var(--ink); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .answer input:focus-visible, button:focus-visible { outline: 3px solid var(--vowel-edge); outline-offset: 2px; }
+  .answer input.shake { animation: shake .28s; border-color: var(--bad); }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  button {
+    font: inherit;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button.small { padding: 6px 12px; font-size: .9rem; }
+  button:hover { border-color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  .feedback { min-height: 1.8em; margin: 14px 0 0; font-size: 1.05rem; }
+  .feedback.ok { color: var(--ok); }
+  .feedback.bad { color: var(--bad); }
+
+  .done { text-align: center; padding: 24px 20px; }
+  .done .actions { justify-content: center; }
+  .sr { position: absolute; left: -9999px; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 420px) { .tile { width: 44px; height: 50px; font-size: 1.6rem; } }
+  @media (prefers-reduced-motion: reduce) { .tile.pop, .answer input.shake { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>자모 퀴즈</h1>
+    <button class="small" id="mute" type="button" aria-label="효과음" aria-pressed="true">소리 켜짐</button>
+  </div>
+  <p class="lead">흩어진 자음과 모음을 보고 어떤 낱말인지 맞춰보세요.</p>
+
+  <section class="card" id="menu">
+    <h2>주제를 골라 주세요</h2>
+    <div class="topics" id="topics"></div>
+  </section>
+
+  <section class="card" id="game" hidden>
+    <div class="status">
+      <span id="progress"></span>
+      <span id="score"></span>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="chip c"></i>자음</span>
+      <span><i class="chip v"></i>모음</span>
+    </div>
+
+    <div class="tiles" id="tiles" aria-label="섞인 자음과 모음"></div>
+    <p class="meta" id="meta"></p>
+
+    <div class="answer">
+      <label for="guess" class="sr">정답 입력</label>
+      <input id="guess" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답을 입력하세요">
+      <button class="primary" id="check" type="button">확인</button>
+    </div>
+
+    <div class="actions">
+      <button id="reshuffle" type="button">다시 섞기</button>
+      <button id="hint" type="button">힌트 보기</button>
+      <button id="skip" type="button">건너뛰기</button>
+      <button id="back" type="button">주제 고르기</button>
+    </div>
+
+    <p class="feedback" id="feedback" aria-live="polite"></p>
+  </section>
+
+  <section class="card done" id="done" hidden>
+    <h2>모든 문제를 풀었어요</h2>
+    <p id="final"></p>
+    <div class="actions">
+      <button class="primary" id="again" type="button">같은 주제 다시 하기</button>
+      <button id="other" type="button">다른 주제 고르기</button>
+    </div>
+  </section>
+</main>
+
+<script src="words.js"></script>
+<script>
+  // ---------- 한글 자모 분해 ----------
+  const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+  const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  // 겹모음·겹받침은 기본 자모로 한 번 더 쪼갭니다.
+  const SPLIT = {
+    'ㅘ':['ㅗ','ㅏ'],'ㅙ':['ㅗ','ㅐ'],'ㅚ':['ㅗ','ㅣ'],'ㅝ':['ㅜ','ㅓ'],'ㅞ':['ㅜ','ㅔ'],'ㅟ':['ㅜ','ㅣ'],'ㅢ':['ㅡ','ㅣ'],
+    'ㄳ':['ㄱ','ㅅ'],'ㄵ':['ㄴ','ㅈ'],'ㄶ':['ㄴ','ㅎ'],'ㄺ':['ㄹ','ㄱ'],'ㄻ':['ㄹ','ㅁ'],'ㄼ':['ㄹ','ㅂ'],
+    'ㄽ':['ㄹ','ㅅ'],'ㄾ':['ㄹ','ㅌ'],'ㄿ':['ㄹ','ㅍ'],'ㅀ':['ㄹ','ㅎ'],'ㅄ':['ㅂ','ㅅ']
+  };
+  const VOWELS = new Set(JUNG);
+
+  function decompose(word) {
+    const out = [];
+    for (const ch of word.normalize('NFC')) {
+      const code = ch.charCodeAt(0) - 0xAC00;
+      if (code < 0 || code > 11171) continue;
+      const parts = [CHO[Math.floor(code / 588)], JUNG[Math.floor((code % 588) / 28)], JONG[code % 28]];
+      for (const p of parts) {
+        if (!p) continue;
+        out.push(...(SPLIT[p] || [p]));
+      }
+    }
+    return out;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // 원래 순서와 다른 배열이 나올 때까지 섞습니다.
+  function scramble(jamo) {
+    const original = jamo.join('');
+    let a = shuffle(jamo);
+    for (let i = 0; i < 20 && jamo.length > 1 && a.join('') === original; i++) a = shuffle(jamo);
+    return a;
+  }
+
+  const clean = s => s.normalize('NFC').replace(/\s+/g, '');
+
+  // ---------- 효과음 (파일 없이 브라우저에서 직접 만듭니다) ----------
+  let audioCtx = null;
+  let muted = false;
+  try { muted = localStorage.getItem('quiz-muted') === '1'; } catch (e) {}
+
+  function getCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function tone(freq, start, dur, type, vol) {
+    const c = getCtx();
+    if (!c || muted) return;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    const t = c.currentTime + start;
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(c.destination);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  const sfx = {
+    correct() { tone(659.25, 0, .14, 'triangle', .2); tone(880, .12, .14, 'triangle', .2); tone(1318.5, .24, .3, 'triangle', .2); },
+    wrong()   { tone(220, 0, .18, 'sawtooth', .1); tone(155.56, .16, .32, 'sawtooth', .1); },
+    done()    { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * .13, .22, 'triangle', .2)); }
+  };
+
+  function renderMute() {
+    const b = $('mute');
+    b.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+    b.setAttribute('aria-pressed', String(!muted));
+  }
+
+  // ---------- 게임 ----------
+  const $ = id => document.getElementById(id);
+  let topicName = null;      // null이면 모든 주제
+  let queue = [], current = null, index = 0, solved = 0, jamo = [];
+  let locked = false, token = 0;
+
+  function show(which) {
+    ['menu', 'game', 'done'].forEach(id => { $(id).hidden = id !== which; });
+  }
+
+  function renderMenu() {
+    const box = $('topics');
+    box.innerHTML = '';
+    const topics = QUIZ_DATA.filter(t => t.words && t.words.length);
+    if (!topics.length) {
+      box.textContent = '아직 등록된 낱말이 없어요.';
+      return;
+    }
+    const total = topics.reduce((n, t) => n + t.words.length, 0);
+    addTopicButton('모든 주제', total, null, true);
+    topics.forEach(t => addTopicButton(t.topic, t.words.length, t.topic, false));
+  }
+
+  function addTopicButton(name, count, key, isAll) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (isAll) b.className = 'all';
+    b.innerHTML = '<span class="name"></span><span class="count"></span>';
+    b.querySelector('.name').textContent = name;
+    b.querySelector('.count').textContent = count + '문제';
+    b.addEventListener('click', () => start(key));
+    $('topics').appendChild(b);
+  }
+
+  function start(name) {
+    getCtx(); // 클릭 직후 소리를 쓸 수 있게 준비
+    token++;
+    topicName = name;
+    const pool = [];
+    QUIZ_DATA.forEach(t => {
+      if (name === null || t.topic === name) (t.words || []).forEach(w => pool.push(w));
+    });
+    queue = shuffle(pool);
+    index = 0;
+    solved = 0;
+    show('game');
+    loadWord();
+  }
+
+  function loadWord() {
+    if (index >= queue.length) return finish();
+    current = queue[index];
+    jamo = decompose(current.word);
+    locked = false;
+    drawTiles(scramble(jamo));
+    $('meta').textContent = clean(current.word).length + '글자';
+    $('guess').value = '';
+    $('feedback').textContent = '';
+    $('feedback').className = 'feedback';
+    $('progress').textContent = (topicName || '모든 주제') + ' · ' + (index + 1) + ' / ' + queue.length;
+    $('score').textContent = '맞힌 문제 ' + solved + '개';
+    $('guess').focus();
+  }
+
+  function drawTiles(list) {
+    const box = $('tiles');
+    box.innerHTML = '';
+    list.forEach(j => {
+      const d = document.createElement('div');
+      d.className = 'tile pop ' + (VOWELS.has(j) ? 'v' : 'c');
+      d.textContent = j;
+      box.appendChild(d);
+    });
+  }
+
+  function next(delay) {
+    const my = token;
+    locked = true;
+    setTimeout(() => { if (my === token) { index++; loadWord(); } }, delay);
+  }
+
+  function check() {
+    if (locked) return;
+    const guess = clean($('guess').value);
+    if (!guess) return;
+    const fb = $('feedback');
+    if (guess === clean(current.word)) {
+      solved++;
+      sfx.correct();
+      fb.textContent = '정답이에요! "' + current.word + '"';
+      fb.className = 'feedback ok';
+      $('score').textContent = '맞힌 문제 ' + solved + '개';
+      next(1200);
+    } else {
+      sfx.wrong();
+      fb.textContent = '아쉬워요. 다시 도전해 보세요.';
+      fb.className = 'feedback bad';
+      const input = $('guess');
+      input.classList.remove('shake');
+      void input.offsetWidth;
+      input.classList.add('shake');
+    }
+  }
+
+  function showHint() {
+    if (locked) return;
+    $('meta').textContent = clean(current.word).length + '글자' +
+      (current.hint ? ' · 힌트: ' + current.hint : ' · 이 문제에는 힌트가 없어요');
+  }
+
+  function skip() {
+    if (locked) return;
+    const fb = $('feedback');
+    fb.textContent = '정답은 "' + current.word + '"였어요.';
+    fb.className = 'feedback';
+    next(1500);
+  }
+
+  function finish() {
+    show('done');
+    $('final').textContent = queue.length + '문제 중 ' + solved + '문제를 맞혔어요.';
+    if (solved > 0) sfx.done();
+  }
+
+  function toMenu() { token++; show('menu'); }
+
+  $('check').addEventListener('click', check);
+  $('guess').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) check(); });
+  $('reshuffle').addEventListener('click', () => { if (!locked) drawTiles(scramble(jamo)); });
+  $('hint').addEventListener('click', showHint);
+  $('skip').addEventListener('click', skip);
+  $('back').addEventListener('click', toMenu);
+  $('again').addEventListener('click', () => start(topicName));
+  $('other').addEventListener('click', toMenu);
+  $('mute').addEventListener('click', () => {
+    muted = !muted;
+    try { localStorage.setItem('quiz-muted', muted ? '1' : '0'); } catch (e) {}
+    renderMute();
+    if (!muted) sfx.correct();
+  });
+
+  renderMute();
+  renderMenu();
+  show('menu');
+</script>
+</body>
+</html>

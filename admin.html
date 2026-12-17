@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>자모 퀴즈 - 낱말 입력 도구</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4; --panel: #ffffff; --ink: #1b2a41; --muted: #5d6b7e; --line: #d3dae3;
+    --accent: #5a9fcc; --ok: #2e7d57; --bad: #c8453f;
+    --body: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --title: "Jua", "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121a26; --panel: #1b2636; --ink: #eaf0f7; --muted: #9aa8bb; --line: #2f3d52; --ok: #5cc592; --bad: #ff8078; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.6; padding: 24px 16px 60px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-family: var(--title); font-weight: 400; font-size: 1.9rem; margin: 8px 0 4px; }
+  h2 { font-family: var(--title); font-weight: 400; font-size: 1.2rem; margin: 0 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  .steps { margin: 0 0 20px; padding-left: 20px; color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+  .layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
+  @media (max-width: 640px) { .layout { grid-template-columns: 1fr; } }
+  .topic-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .topic-list button { text-align: left; display: flex; justify-content: space-between; }
+  .topic-list button[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  label { display: block; font-size: .92rem; color: var(--muted); margin-bottom: 4px; }
+  input[type="text"], textarea {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px;
+  }
+  textarea { min-height: 260px; resize: vertical; line-height: 1.7; }
+  textarea.out { min-height: 200px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; line-height: 1.5; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button { font: inherit; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); padding: 8px 14px; cursor: pointer; }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button.danger { color: var(--bad); }
+  button:hover { border-color: var(--muted); }
+  .row { display: flex; gap: 8px; align-items: end; margin-bottom: 12px; }
+  .row > div { flex: 1; }
+  .info { color: var(--muted); font-size: .92rem; margin: 8px 0 0; }
+  .warn { color: var(--bad); font-size: .92rem; margin: 6px 0 0; white-space: pre-line; }
+  .note { color: var(--ok); font-size: .92rem; margin: 6px 0 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>낱말 입력 도구</h1>
+  <p class="lead">주제를 만들고 낱말을 한 줄에 하나씩 적으면 퀴즈용 words.js 파일을 만들어 줍니다.</p>
+  <ol class="steps">
+    <li>왼쪽에서 주제를 고르거나 새 주제를 추가합니다.</li>
+    <li>오른쪽 칸에 한 줄에 낱말 하나씩 적습니다. 힌트는 쉼표 뒤에 적으면 돼요. 예: 사과, 빨갛고 아삭한 과일</li>
+    <li>맨 아래에서 words.js를 내려받아 저장소의 words.js와 교체한 뒤 GitHub에 push합니다.</li>
+  </ol>
+
+  <p class="note" id="draftNote" hidden>
+    저장하지 않은 작업을 불러왔어요.
+    <button class="small" id="resetDraft" type="button">words.js 내용으로 되돌리기</button>
+  </p>
+
+  <div class="layout">
+    <section class="card" aria-label="주제 목록">
+      <h2>주제</h2>
+      <div class="topic-list" id="topicList"></div>
+      <label for="newTopic">새 주제 이름</label>
+      <div class="row">
+        <div><input type="text" id="newTopic" placeholder="예: 직업"></div>
+        <button id="addTopic" type="button">추가</button>
+      </div>
+    </section>
+
+    <section class="card" id="editor" aria-label="낱말 입력">
+      <div class="row">
+        <div>
+          <label for="topicName">주제 이름</label>
+          <input type="text" id="topicName">
+        </div>
+        <button class="danger" id="delTopic" type="button">주제 삭제</button>
+      </div>
+      <label for="wordsText">낱말 (한 줄에 하나, 힌트는 쉼표 뒤에)</label>
+      <textarea id="wordsText" spellcheck="false" placeholder="사과, 빨갛고 아삭한 과일&#10;바나나, 노랗고 길쭉한 과일&#10;수박"></textarea>
+      <p class="info" id="count"></p>
+      <p class="warn" id="warnings"></p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>words.js 만들기</h2>
+    <div class="actions" style="margin-top:0">
+      <button class="primary" id="download" type="button">words.js 내려받기</button>
+      <button id="copy" type="button">내용 복사</button>
+    </div>
+    <p class="note" id="copied" hidden>복사했어요.</p>
+    <label for="output" style="margin-top:12px">미리보기</label>
+    <textarea class="out" id="output" readonly></textarea>
+  </section>
+</main>
+
+<script src="words.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const DRAFT_KEY = 'quiz-admin-draft';
+  let data = JSON.parse(JSON.stringify(QUIZ_DATA));
+  let sel = 0;
+
+  // 이전에 작업하던 내용이 있으면 불러옵니다 (이 브라우저에만 저장돼요).
+  try {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) { data = parsed; $('draftNote').hidden = false; }
+    }
+  } catch (e) {}
+
+  function saveDraft() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function parseLines(text) {
+    return text.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+      const m = line.search(/[,，]/);
+      if (m === -1) return { word: line, hint: '' };
+      return { word: line.slice(0, m).trim(), hint: line.slice(m + 1).trim() };
+    }).filter(w => w.word);
+  }
+
+  function linesOf(words) {
+    return words.map(w => w.hint ? w.word + ', ' + w.hint : w.word).join('\n');
+  }
+
+  function renderList() {
+    const box = $('topicList');
+    box.innerHTML = '';
+    data.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (i === sel) b.setAttribute('aria-current', 'true');
+      const n = document.createElement('span'); n.textContent = t.topic || '(이름 없음)';
+      const c = document.createElement('span'); c.textContent = t.words.length;
+      b.append(n, c);
+      b.addEventListener('click', () => { sel = i; renderAll(); });
+      box.appendChild(b);
+    });
+  }
+
+  function renderEditor() {
+    const has = data.length > 0;
+    $('editor').hidden = !has;
+    if (!has) return;
+    if (sel >= data.length) sel = data.length - 1;
+    $('topicName').value = data[sel].topic;
+    $('wordsText').value = linesOf(data[sel].words);
+    updateInfo();
+  }
+
+  function updateInfo() {
+    if (!data.length) return;
+    const t = data[sel];
+    $('count').textContent = '낱말 ' + t.words.length + '개';
+    const warns = [];
+    const seen = new Set();
+    t.words.forEach(w => {
+      if (/[^가-힣\s]/.test(w.word)) warns.push('"' + w.word + '"에 한글이 아닌 글자가 있어요. 한글 글자만 퀴즈에 쓰입니다.');
+      const key = w.word.replace(/\s+/g, '');
+      if (seen.has(key)) warns.push('"' + w.word + '"이(가) 중복돼요.');
+      seen.add(key);
+    });
+    $('warnings').textContent = warns.join('\n');
+  }
+
+  function buildOutput() {
+    const q = s => JSON.stringify(s);
+    let out = '// 주제별 낱말 목록입니다. admin.html에서 만든 파일이에요.\nconst QUIZ_DATA = [\n';
+    data.forEach(t => {
+      out += '  {\n    topic: ' + q(t.topic) + ',\n    words: [\n';
+      t.words.forEach(w => {
+        out += '      { word: ' + q(w.word) + (w.hint ? ', hint: ' + q(w.hint) : '') + ' },\n';
+      });
+      out += '    ],\n  },\n';
+    });
+    out += '];\n';
+    $('output').value = out;
+    return out;
+  }
+
+  function renderAll() { renderList(); renderEditor(); buildOutput(); saveDraft(); }
+
+  $('topicName').addEventListener('input', e => { data[sel].topic = e.target.value.trim(); renderList(); buildOutput(); saveDraft(); });
+  $('wordsText').addEventListener('input', e => { data[sel].words = parseLines(e.target.value); renderList(); updateInfo(); buildOutput(); saveDraft(); });
+
+  $('addTopic').addEventListener('click', () => {
+    const name = $('newTopic').value.trim();
+    if (!name) { $('newTopic').focus(); return; }
+    data.push({ topic: name, words: [] });
+    sel = data.length - 1;
+    $('newTopic').value = '';
+    renderAll();
+    $('wordsText').focus();
+  });
+  $('newTopic').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('addTopic').click(); });
+
+  $('delTopic').addEventListener('click', () => {
+    const t = data[sel];
+    if (!confirm('"' + t.topic + '" 주제와 낱말 ' + t.words.length + '개를 삭제할까요?')) return;
+    data.splice(sel, 1);
+    sel = Math.max(0, sel - 1);
+    renderAll();
+  });
+
+  $('download').addEventListener('click', () => {
+    const blob = new Blob([buildOutput()], { type: 'text/javascript;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'words.js';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  $('copy').addEventListener('click', async () => {
+    const text = buildOutput();
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { $('output').select(); document.execCommand('copy'); }
+    $('copied').hidden = false;
+    setTimeout(() => { $('copied').hidden = true; }, 1800);
+  });
+
+  $('resetDraft').addEventListener('click', () => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    data = JSON.parse(JSON.stringify(QUIZ_DATA));
+    sel = 0;
+    $('draftNote').hidden = true;
+    renderAll();
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
