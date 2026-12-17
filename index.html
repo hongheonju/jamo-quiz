@@ -126,6 +126,17 @@
 
   @media (max-width: 420px) { .tile { width: 44px; height: 50px; font-size: 1.6rem; } }
   @media (prefers-reduced-motion: reduce) { .tile, .tile.pop, .answer input.shake { animation: none; transition: none; } }
+  .editor { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 14px; }
+  .editor summary { cursor: pointer; font-family: var(--tile); font-size: 1.1rem; }
+  .editor textarea {
+    width: 100%; min-height: 140px; margin-top: 10px; resize: vertical;
+    font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  }
+  .editor .help { color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
+  .editor .msg { min-height: 1.6em; margin: 8px 0 0; font-size: .95rem; }
+  .editor .msg.ok { color: var(--ok); }
+  .editor .msg.bad { color: var(--bad); }
 </style>
 </head>
 <body>
@@ -139,6 +150,16 @@
   <section class="card" id="menu">
     <h2>주제를 골라 주세요</h2>
     <div class="topics" id="topics"></div>
+        <details class="editor" id="editor">
+      <summary>내 낱말 직접 입력하기</summary>
+      <textarea id="custom" placeholder="한 줄에 낱말 하나씩 적어 주세요&#10;사과, 빨간색 과일&#10;바나나, 원숭이가 좋아해요&#10;선생님"></textarea>
+      <p class="help">한 줄에 하나씩 적습니다. 쉼표(,) 뒤에 힌트를 쓰면 힌트 버튼에 나타나요. 힌트는 생략해도 됩니다. 낱말은 한글만 쓸 수 있어요.</p>
+      <div class="actions">
+        <button class="primary" id="saveCustom" type="button">저장하고 적용</button>
+        <button id="clearCustom" type="button">내 낱말 모두 지우기</button>
+      </div>
+      <p class="msg" id="customMsg" aria-live="polite"></p>
+    </details>
   </section>
 
   <section class="card" id="game" hidden>
@@ -316,7 +337,60 @@
   let tileOrder = [];        // 화면에 섞여 있는 자모
   let picked = [];           // 누른 타일의 번호(순서대로)
   let locked = false, token = 0;
+  // ---------- 내 낱말 (브라우저에 저장) ----------
+  const CUSTOM_KEY = 'quiz-custom-words';
 
+  function loadCustomText() {
+    try { return localStorage.getItem(CUSTOM_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  // 글 → [{word, hint}] 로 바꾸고, 한글이 아닌 줄은 따로 모읍니다.
+  function parseCustom(text) {
+    const words = [], skipped = [];
+    text.split('\n').forEach(line => {
+      line = line.trim();
+      if (!line) return;
+      const i = line.search(/[,\t]/);
+      const word = (i < 0 ? line : line.slice(0, i)).trim();
+      const hint = i < 0 ? '' : line.slice(i + 1).trim();
+      if (/^[가-힣\s]+$/.test(word) && clean(word)) words.push({ word, hint });
+      else skipped.push(line);
+    });
+    return { words, skipped };
+  }
+
+  // words.js의 주제 + 내 낱말 주제
+  function getTopics() {
+const list = (typeof QUIZ_DATA !== 'undefined' ? QUIZ_DATA : []).slice();
+    const mine = parseCustom(loadCustomText()).words;
+    if (mine.length) list.push({ topic: '내 낱말', words: mine });
+    return list;
+  }
+
+  function customMsg(text, cls) {
+    $('customMsg').textContent = text;
+    $('customMsg').className = 'msg ' + (cls || '');
+  }
+
+  $('saveCustom').addEventListener('click', () => {
+    const { words, skipped } = parseCustom($('custom').value);
+    try { localStorage.setItem(CUSTOM_KEY, $('custom').value); }
+    catch (e) { return customMsg('이 브라우저에서는 저장할 수 없어요.', 'bad'); }
+    renderMenu();
+    let m = words.length + '개 낱말을 저장했어요.';
+    if (skipped.length) m += ' 한글이 아니라 제외한 줄: ' + skipped.join(' / ');
+    customMsg(m, skipped.length ? 'bad' : 'ok');
+  });
+
+  $('clearCustom').addEventListener('click', () => {
+    if (!confirm('내 낱말을 모두 지울까요?')) return;
+    try { localStorage.removeItem(CUSTOM_KEY); } catch (e) {}
+    $('custom').value = '';
+    renderMenu();
+    customMsg('내 낱말을 모두 지웠어요.', 'ok');
+  });
+
+  $('custom').value = loadCustomText();
   function show(which) {
     ['menu', 'game', 'done'].forEach(id => { $(id).hidden = id !== which; });
   }
@@ -324,7 +398,7 @@
   function renderMenu() {
     const box = $('topics');
     box.innerHTML = '';
-    const topics = QUIZ_DATA.filter(t => t.words && t.words.length);
+    const topics = getTopics().filter(t => t.words && t.words.length);
     if (!topics.length) {
       box.textContent = '아직 등록된 낱말이 없어요.';
       return;
@@ -350,7 +424,7 @@
     token++;
     topicName = name;
     const pool = [];
-    QUIZ_DATA.forEach(t => {
+    getTopics().forEach(t => {
       if (name === null || t.topic === name) (t.words || []).forEach(w => pool.push(w));
     });
     queue = shuffle(pool);
